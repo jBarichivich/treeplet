@@ -1,0 +1,22 @@
+Package: treeplet
+Type: Package
+Title: Tree-Ring Triplets: Growth-Isotope Surfaces and Trajectories
+Version: 0.1.0
+Authors@R: person("Jonathan", "Barichivich", email = "jonathan.barichivich@lsce.ipsl.fr",
+                  role = c("aut", "cre"))
+Description: Draws the tree-ring triplet of Barichivich et al. (2021)
+    <doi:10.5194/bg-18-3781-2021>: a three-dimensional view of ring width
+    (or basal area increment) against stable carbon and oxygen isotope
+    ratios, either as a fitted response surface or as a temporal trajectory
+    with its projection on the isotope plane. Yearly points can be coloured
+    by a bivariate climate map, giving a five-dimensional view of
+    growth-climate relationships. The package implements its own
+    frequency-response cubic smoothing spline (Cook and Peters, 1981) and
+    bivariate quantile classing, so 'mgcv' is the only dependency.
+License: GPL-3
+Encoding: UTF-8
+Depends: R (>= 3.6.0)
+Imports: graphics, grDevices, mgcv, stats
+URL: https://github.com/jBarichivich/treeplet
+BugReports: https://github.com/jBarichivich/treeplet/issues
+RoxygenNote: 7.3.2
