@@ -110,4 +110,20 @@ ok(nrow(fon) == 48 && !anyNA(fon$TRI), "FON 1953-2000 is complete")
 ok(fon$year[which.min(fon$TRI)] == 1976, "1976 is the lowest-growth year at FON")
 ok(!err(plot_triplet(fon$year, fon$d18O_R, fon$D13C_R, fon$TRI, verbose = FALSE)),
    "the paper's figure draws from the shipped data")
+
+## --- the quadrant cross must sit inside the box ----------------------------
+w <- tryCatch({ plot_triplet(yr, x, y, z, TRIPLET_MODE = "trajectory",
+                             bottom_mean_lines = TRUE, mx = 1e6,
+                             verbose = FALSE); "none" },
+              warning = function(e) "warned")
+ok(w == "warned", "a cross outside the plotted range warns")
+ok(!err(plot_triplet(yr, x, y, z, TRIPLET_MODE = "trajectory",
+                     bottom_mean_lines = TRUE, bottom_shade_quadrant = "SE",
+                     label_years = TRUE, label_every = 8, verbose = FALSE)),
+   "trajectory with quadrant cross, shading and labels draws")
+fon <- subset(triplet_obs, site == "FON" & year >= 1953)
+ok(!err(plot_triplet(fon$year, fon$d18O_R, fon$D13C_R, fon$TRI,
+                     TRIPLET_MODE = "trajectory", bottom_mean_lines = TRUE,
+                     bottom_shade_quadrant = "SE", verbose = FALSE)),
+   "the FON trajectory draws from the shipped data")
 cat("\nall plot tests passed\n")

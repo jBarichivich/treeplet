@@ -347,6 +347,15 @@ plot_triplet <- function(
   ref <- if (SURFACE_TYPE == "highpass") dat else raw
   if (is.null(mx)) mx <- mean(ref$X, na.rm = TRUE)
   if (is.null(my)) my <- mean(ref$Y, na.rm = TRUE)
+  ## Smoothing shrinks the plotted range, so a cross placed on the raw means can
+  ## fall outside the box, where the quadrants would be drawn clipped or empty.
+  if (isTRUE(bottom_mean_lines) || !is.null(bottom_shade_quadrant)) {
+    if (mx < min(dat$X) || mx > max(dat$X) || my < min(dat$Y) || my > max(dat$Y)) {
+      warning("the quadrant cross at (", signif(mx, 4), ", ", signif(my, 4),
+              ") lies outside the plotted range; set 'mx' and 'my' explicitly",
+              call. = FALSE)
+    }
+  }
 
   ## ---- point colours -------------------------------------------------------
   bi_col <- rep(point_col, nrow(dat))
