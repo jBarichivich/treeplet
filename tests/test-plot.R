@@ -126,4 +126,37 @@ ok(!err(plot_triplet(fon$year, fon$d18O_R, fon$D13C_R, fon$TRI,
                      TRIPLET_MODE = "trajectory", bottom_mean_lines = TRUE,
                      bottom_shade_quadrant = "SE", verbose = FALSE)),
    "the FON trajectory draws from the shipped data")
+
+## --- a second surface in the same box --------------------------------------
+obs <- subset(triplet_obs, site == "FON" & year >= 1953)
+orc <- subset(triplet_orchidee, site == "FON" & year >= 1953)
+cen <- function(v) v - mean(v, na.rm = TRUE)
+xl <- range(cen(obs$d18O_R), cen(orc$d18O_R))
+yl <- range(cen(obs$D13C_R), cen(orc$D13C_R))
+zl <- range(obs$TRI, orc$TRI)
+
+pp <- plot_triplet(obs$year, cen(obs$d18O_R), cen(obs$D13C_R), obs$TRI,
+                   xlim = xl, ylim = yl, zlim = zl, verbose = FALSE)
+ok(isTRUE(all.equal(pp$limits$x, xl)) && isTRUE(all.equal(pp$limits$y, yl)),
+   "xlim and ylim set the box")
+ok(isTRUE(all.equal(range(pp$grid$x), xl)), "the prediction grid spans xlim")
+
+a <- add_triplet_surface(cen(orc$d18O_R), cen(orc$D13C_R), orc$TRI, pp,
+                         col = "firebrick", point_pch = 16)
+ok(inherits(a$model, "gam"), "add_triplet_surface fits and returns a gam")
+ok(isTRUE(all.equal(range(a$grid$x), xl)),
+   "the added surface inherits the box of the first")
+ok(all(is.na(a$grid$z) | (a$grid$z >= zl[1] & a$grid$z <= zl[2])),
+   "predictions outside zlim are dropped")
+ok(err(add_triplet_surface(orc$d18O_R, orc$D13C_R, orc$TRI, "not a triplet")),
+   "a non-triplet second argument is an error")
+ok(err(add_triplet_surface(orc$d18O_R[-1], orc$D13C_R, orc$TRI, pp)),
+   "mismatched lengths are an error")
+ok(!err(add_triplet_surface(cen(orc$d18O_R), cen(orc$D13C_R), orc$TRI, pp,
+                            xlim = c(-1, 1), ylim = c(-1, 1), gam_k = 2)),
+   "explicit limits and gam_k are honoured")
+tr <- plot_triplet(obs$year, obs$d18O_R, obs$D13C_R, obs$TRI,
+                   TRIPLET_MODE = "trajectory", verbose = FALSE)
+ok(!err(add_triplet_surface(orc$d18O_R, orc$D13C_R, orc$TRI, tr)),
+   "a surface can be added over a trajectory plot")
 cat("\nall plot tests passed\n")

@@ -121,6 +121,36 @@ oxygen ratios at r = 0.66, while the simulated Delta-13-C carries a bias of
 nearly 4 per mille and about half the observed variance, which is why its
 surface is so much flatter than the observed one.
 
+### Both surfaces in one box
+
+`add_triplet_surface()` draws a second response surface on the plot already on
+the device, using the viewing transformation the first call returns, so the two
+can be read against each other directly:
+
+```r
+cen <- function(v) v - mean(v)        # centre: compare shape, not bias
+xl <- range(cen(obs$d18O_R), cen(orc$d18O_R))
+yl <- range(cen(obs$D13C_R), cen(orc$D13C_R))
+zl <- range(obs$TRI, orc$TRI)
+
+p <- plot_triplet(obs$year, cen(obs$d18O_R), cen(obs$D13C_R), obs$TRI,
+                  xlim = xl, ylim = yl, zlim = zl,
+                  surface_col = "grey97", point_col = "black",
+                  zlab = "Tree-ring index")
+add_triplet_surface(cen(orc$d18O_R), cen(orc$D13C_R), orc$TRI, p,
+                    col = "firebrick", point_pch = 16)
+```
+
+<img src="man/figures/fon-overlay.png" width="70%">
+
+Both series are centred on their own means first. ORCHIDEE carries a bias of
++3.85 per mille in Delta-13-C at this site, and without centring the two
+surfaces would simply sit apart along that axis instead of overlapping, so the
+centred view compares the shape of the response and leaves the bias to be
+reported separately. The observed surface curves, growth falling away towards
+high delta-18-O and low Delta-13-C; the simulated one is close to a plane,
+tilted mostly along delta-18-O.
+
 ## Preprocessing
 
 `SURFACE_TYPE` controls what is done to the three series before plotting:
