@@ -337,7 +337,12 @@ plot_triplet <- function(
   }
 
   ## ---- device set-up -------------------------------------------------------
-  op <- graphics::par(no.readonly = TRUE)
+  ## Restore only what is changed here. Restoring the whole of par() would also
+  ## restore "usr", undoing the coordinate system persp() sets up and leaving
+  ## 'pmat' useless for adding to the finished plot.
+  changed <- c("cex.axis", "cex.lab", "mgp")
+  if (!is.null(font_family)) changed <- c(changed, "family")
+  op <- graphics::par(changed)
   on.exit(graphics::par(op), add = TRUE)
   graphics::par(cex.axis = cex_axis, cex.lab = cex_lab, mgp = mgp)
   if (!is.null(font_family)) graphics::par(family = font_family)

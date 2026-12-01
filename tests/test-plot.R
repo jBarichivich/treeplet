@@ -21,6 +21,14 @@ ok(!is.null(s$model) && inherits(s$model, "gam"), "the fitted gam is returned")
 ok(!is.null(s$pmat) && identical(dim(s$pmat), c(4L, 4L)), "the viewing matrix is returned")
 ok(nrow(s$data) == n, "all years are kept")
 ok(identical(par("mgp"), before$mgp), "par() is restored on exit")
+ok(identical(par("cex.axis"), before$cex.axis), "cex.axis is restored on exit")
+## the viewing transformation must survive the call, or nothing can be added to
+## the finished plot
+addpt <- grDevices::trans3d(s$data$X[1], s$data$Y[1], s$data$Z[1], s$pmat)
+ok(all(is.finite(c(addpt$x, addpt$y))), "trans3d works on the returned pmat")
+ok(addpt$x > par("usr")[1] && addpt$x < par("usr")[2] &&
+   addpt$y > par("usr")[3] && addpt$y < par("usr")[4],
+   "added points land inside the plot region after the call returns")
 
 tr <- plot_triplet(yr, x, y, z, TRIPLET_MODE = "trajectory", verbose = FALSE)
 ok(is.null(tr$model), "trajectory mode fits no surface")
