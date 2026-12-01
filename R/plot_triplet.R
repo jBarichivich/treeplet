@@ -20,37 +20,6 @@
   }
 }
 
-## The default tensor-product formula, unless the caller supplies one.
-.surface_formula <- function(gam_formula, gam_k) {
-  if (is.null(gam_formula)) {
-    stats::as.formula(paste0("Z ~ t2(X, Y, k = ", gam_k, ")"))
-  } else {
-    stats::as.formula(gam_formula)
-  }
-}
-
-## Fit the response surface, failing with advice rather than inside mgcv.
-.fit_surface <- function(dat, form, gam_k, gam_family) {
-  for (v in c("X", "Y", "Z")) {
-    if (stats::sd(dat[[v]]) == 0) {
-      stop("'", tolower(v), "' has no variance, so no surface can be fitted",
-           call. = FALSE)
-    }
-  }
-  if (nrow(dat) <= gam_k^2) {
-    stop("the surface needs more years than the ", gam_k^2,
-         " coefficients of t2(X, Y, k = ", gam_k, "): ",
-         "lower 'gam_k', or use TRIPLET_MODE = \"trajectory\"", call. = FALSE)
-  }
-  tryCatch(
-    mgcv::gam(form, data = dat, method = "REML", family = gam_family),
-    error = function(e) {
-      stop("the surface could not be fitted (", conditionMessage(e),
-           "); try a lower 'gam_k' or TRIPLET_MODE = \"trajectory\"",
-           call. = FALSE)
-    })
-}
-
 ## Which rows get a year label.
 .label_idx <- function(dat, which_years, extremes, every) {
   if (!is.null(which_years)) {
@@ -164,9 +133,6 @@
 #'   \code{font_family}.
 #' @param zlim Limits of the growth axis. \code{NULL} takes the range of the
 #'   data and, in surface mode, of the fitted surface.
-#' @param xlim,ylim Limits of the two isotope axes. \code{NULL} takes the range
-#'   of the data. Set them to draw several triplets in the same box, or to leave
-#'   room for a second surface added with \code{\link{add_triplet_surface}}.
 #' @param point_pch,point_cex,point_col Symbol, size and colour of the yearly
 #'   points. \code{point_col} is ignored where
 #'   \code{color_by_bivariate = TRUE}, except for years whose climate is
@@ -226,10 +192,9 @@
 #'
 #' @return Invisibly, an object of class \code{"triplet"}: a list with the
 #'   plotted \code{data}, the point \code{colors}, the fitted \code{model}
-#'   (surface mode only), the prediction \code{grid}, the axis \code{limits},
-#'   and \code{pmat}, the viewing transformation, which can be passed to
-#'   \code{\link[grDevices]{trans3d}} to add to the plot or to
-#'   \code{\link{add_triplet_surface}} to overlay a second surface.
+#'   (surface mode only), the prediction \code{grid}, and \code{pmat}, the
+#'   viewing transformation, which can be passed to
+#'   \code{\link[grDevices]{trans3d}} to add to the plot.
 #'
 #' @references
 #' Barichivich, J., Peylin, P., Launois, T., Daux, V., Risi, C., Jeong, J. and
@@ -278,7 +243,7 @@ plot_triplet <- function(
   xlab = NULL,
   ylab = NULL,
   zlab = "Z",
-  zlim = NULL, xlim = NULL, ylim = NULL,
+  zlim = NULL,
   point_pch = 16, point_cex = 1, point_col = "gray10",
   grid_len = 20,
   gam_k = 3,
@@ -422,8 +387,8 @@ plot_triplet <- function(
     d <- if (r[1] == 0) 0.5 else abs(r[1]) * 0.05
     c(r[1] - d, r[2] + d)
   }
-  rx <- if (is.null(xlim)) .pad(range(dat$X)) else sort(as.numeric(xlim))
-  ry <- if (is.null(ylim)) .pad(range(dat$Y)) else sort(as.numeric(ylim))
+  rx <- .pad(range(dat$X))
+  ry <- .pad(range(dat$Y))
   xg <- seq(rx[1], rx[2], length.out = grid_len)
   yg <- seq(ry[1], ry[2], length.out = grid_len)
   quadrant <- .resolve_quadrant(bottom_shade_quadrant)
@@ -432,8 +397,28 @@ plot_triplet <- function(
 
   if (TRIPLET_MODE == "surface") {
     ## ---- fitted response surface ------------------------------------------
-    form <- .surface_formula(gam_formula, gam_k)
-    mod <- .fit_surface(dat, form, gam_k, gam_family)
+    form <- if (is.null(gam_formula)) {
+      stats::as.formula(paste0("Z ~ t2(X, Y, k = ", gam_k, ")"))
+    } else {
+      stats::as.formula(gam_formula)
+    }
+    for (v in c("X", "Y", "Z")) {
+      if (stats::sd(dat[[v]]) == 0) {
+        stop("'", tolower(v), "' has no variance, so no surface can be fitted")
+      }
+    }
+    if (nrow(dat) <= gam_k^2) {
+      stop("the surface needs more years than the ", gam_k^2,
+           " coefficients of t2(X, Y, k = ", gam_k, "): ",
+           "lower 'gam_k', or use TRIPLET_MODE = \"trajectory\"")
+    }
+    mod <- tryCatch(
+      mgcv::gam(form, data = dat, method = "REML", family = gam_family),
+      error = function(e) {
+        stop("the surface could not be fitted (", conditionMessage(e),
+             "); try a lower 'gam_k' or TRIPLET_MODE = \"trajectory\"",
+             call. = FALSE)
+      })
     zz <- outer(xg, yg, function(Xv, Yv) {
       as.numeric(mgcv::predict.gam(mod, newdata = data.frame(X = Xv, Y = Yv)))
     })
@@ -525,7 +510,6 @@ plot_triplet <- function(
               colors = bi_col,
               model = mod,
               grid = list(x = xg, y = yg, z = zz),
-              limits = list(x = range(xg), y = range(yg), z = zlim),
               pmat = p,
               call = match.call())
   class(out) <- "triplet"

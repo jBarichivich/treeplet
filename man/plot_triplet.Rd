@@ -28,8 +28,6 @@ plot_triplet(
   ylab = NULL,
   zlab = "Z",
   zlim = NULL,
-  xlim = NULL,
-  ylim = NULL,
   point_pch = 16,
   point_cex = 1,
   point_col = "gray10",
@@ -98,8 +96,6 @@ f_triplet_surface_trajectory(
   ylab = NULL,
   zlab = "Z",
   zlim = NULL,
-  xlim = NULL,
-  ylim = NULL,
   point_pch = 16,
   point_cex = 1,
   point_col = "gray10",
@@ -204,10 +200,6 @@ Rendering the Unicode forms needs a font covering the Greek block; see
 \item{zlim}{Limits of the growth axis. \code{NULL} takes the range of the
 data and, in surface mode, of the fitted surface.}
 
-\item{xlim, ylim}{Limits of the two isotope axes. \code{NULL} takes the range
-of the data. Set them to draw several triplets in the same box, or to leave
-room for a second surface added with \code{\link{add_triplet_surface}}.}
-
 \item{point_pch, point_cex, point_col}{Symbol, size and colour of the yearly
 points. \code{point_col} is ignored where
 \code{color_by_bivariate = TRUE}, except for years whose climate is
@@ -294,10 +286,9 @@ dropped.}
 \value{
 Invisibly, an object of class \code{"triplet"}: a list with the
   plotted \code{data}, the point \code{colors}, the fitted \code{model}
-  (surface mode only), the prediction \code{grid}, the axis \code{limits},
-  and \code{pmat}, the viewing transformation, which can be passed to
-  \code{\link[grDevices]{trans3d}} to add to the plot or to
-  \code{\link{add_triplet_surface}} to overlay a second surface.
+  (surface mode only), the prediction \code{grid}, and \code{pmat}, the
+  viewing transformation, which can be passed to
+  \code{\link[grDevices]{trans3d}} to add to the plot.
 }
 \description{
 Draws the tree-ring triplet of Barichivich et al. (2021): annual radial
