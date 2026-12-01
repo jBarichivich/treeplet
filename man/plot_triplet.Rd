@@ -48,8 +48,11 @@ plot_triplet(
   bottom_arrow_every = 1,
   bottom_arrow_len_in = 0.06,
   label_years = FALSE,
+  label_which = NULL,
+  label_extremes = 0,
   label_every = 1,
   label_cex = 0.5,
+  label_col = "black",
   label_pos = 3,
   label_offset_ch = 0.3,
   bottom_mean_lines = FALSE,
@@ -113,8 +116,11 @@ f_triplet_surface_trajectory(
   bottom_arrow_every = 1,
   bottom_arrow_len_in = 0.06,
   label_years = FALSE,
+  label_which = NULL,
+  label_extremes = 0,
   label_every = 1,
   label_cex = 0.5,
+  label_col = "black",
   label_pos = 3,
   label_offset_ch = 0.3,
   bottom_mean_lines = FALSE,
@@ -232,10 +238,19 @@ projection of the trajectory on the isotope plane.}
 
 \item{bottom_arrow_len_in}{Arrow head length, in inches.}
 
-\item{label_years}{If \code{TRUE}, label the trajectory points with years.}
+\item{label_years}{If \code{TRUE}, label the yearly points with their year,
+in either mode.}
 
-\item{label_every, label_cex, label_pos, label_offset_ch}{Spacing, size,
-position and offset of the year labels.}
+\item{label_which}{Years to label. \code{NULL}, the default, labels every
+\code{label_every}-th year.}
+
+\item{label_extremes}{If greater than zero, and \code{label_which} is
+\code{NULL}, label this many years of lowest growth instead, which is how
+the figures of the paper pick out the years worth naming. Lowest growth is
+read off \code{z} after any preprocessing.}
+
+\item{label_every, label_cex, label_col, label_pos, label_offset_ch}{Spacing,
+size, colour, position and offset of the year labels.}
 
 \item{bottom_mean_lines}{If \code{TRUE}, draw a cross at \code{(mx, my)} on
 the bottom plane, dividing it into quadrants.}

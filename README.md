@@ -87,6 +87,40 @@ The cross marks the mean of each isotope series and divides the plane into
 quadrants; shading one highlights, for instance, the warm-dry corner that the
 trajectory enters and leaves.
 
+## The data of the paper
+
+The supplementary data of Barichivich et al. (2021) ship with the package, as
+`triplet_obs` (observations) and `triplet_orchidee` (the ORCHIDEE simulation):
+ring-width index, ring delta-18-O and ring Delta-13-C for six European sites
+over 1901-2000, with simulated GPP alongside in the model set. The site codes
+are Kessi (`kes`) and Sivakkovaara (`siv`), Scots pine in Finland; Bromarv
+(`bro`), oak in Finland; and Rennes (`ren`), Fontainebleau (`FON`) and Annecy
+(`ann`), oak in France.
+
+Fig. 1d-e of the paper, the observed and simulated triplets for Fontainebleau
+over 1953-2000, is then four lines each:
+
+```r
+fon <- function(d) subset(d, site == "FON" & year >= 1953 & year <= 2000)
+obs <- fon(triplet_obs); orc <- fon(triplet_orchidee)
+zl  <- range(c(obs$TRI, orc$TRI))          # a common growth axis
+
+par(mfrow = c(1, 2))
+for (d in list(obs, orc))
+  plot_triplet(d$year, d$d18O_R, d$D13C_R, d$TRI, zlim = zl,
+               zlab = "Tree-ring index", point_col = "black",
+               label_years = TRUE, label_extremes = 5, label_col = "firebrick")
+```
+
+<img src="man/figures/fon-obs-orchidee.png" width="100%">
+
+`label_extremes = 5` names the five years of lowest growth, the way the paper
+picks out the years worth labelling; 1976 is the extreme in both panels.
+Observed and simulated growth correlate at r = 0.51 over this period and the
+oxygen ratios at r = 0.66, while the simulated Delta-13-C carries a bias of
+nearly 4 per mille and about half the observed variance, which is why its
+surface is so much flatter than the observed one.
+
 ## Preprocessing
 
 `SURFACE_TYPE` controls what is done to the three series before plotting:

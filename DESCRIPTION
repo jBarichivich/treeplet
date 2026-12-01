@@ -1,7 +1,7 @@
 Package: treeplet
 Type: Package
 Title: Tree-Ring Triplets: Growth-Isotope Surfaces and Trajectories
-Version: 0.1.0
+Version: 0.2.0
 Authors@R: person("Jonathan", "Barichivich", email = "jonathan.barichivich@lsce.ipsl.fr",
                   role = c("aut", "cre"))
 Description: Draws the tree-ring triplet of Barichivich et al. (2021)
@@ -15,6 +15,7 @@ Description: Draws the tree-ring triplet of Barichivich et al. (2021)
     bivariate quantile classing, so 'mgcv' is the only dependency.
 License: GPL-3
 Encoding: UTF-8
+LazyData: true
 Depends: R (>= 3.6.0)
 Imports: graphics, grDevices, mgcv, stats
 URL: https://github.com/jBarichivich/treeplet

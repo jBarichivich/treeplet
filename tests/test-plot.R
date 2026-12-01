@@ -76,4 +76,38 @@ ok(!err(plot_triplet(yr, x, y, rep(1, n), TRIPLET_MODE = "trajectory", verbose =
    "a constant z is fine in trajectory mode")
 ok(!err(f_triplet_surface_trajectory(yr, x, y, z, verbose = FALSE)),
    "the compatibility alias works")
+
+## --- year labels -----------------------------------------------------------
+ok(!err(plot_triplet(yr, x, y, z, label_years = TRUE, label_extremes = 5,
+                     label_col = "firebrick", verbose = FALSE)),
+   "surface mode labels the extreme years")
+ok(!err(plot_triplet(yr, x, y, z, label_years = TRUE, label_which = c(1990, 2000),
+                     verbose = FALSE)), "surface mode labels chosen years")
+ok(!err(plot_triplet(yr, x, y, z, TRIPLET_MODE = "trajectory", label_years = TRUE,
+                     label_extremes = 3, verbose = FALSE)),
+   "trajectory mode labels the extreme years")
+lw <- tryCatch({ plot_triplet(yr, x, y, z, label_years = TRUE,
+                              label_which = c(1990, 3000), verbose = FALSE); "none" },
+               warning = function(w) "warned")
+ok(lw == "warned", "a year with no data warns")
+d <- plot_triplet(yr, x, y, z, verbose = FALSE)$data
+ok(identical(treeplet:::.label_idx(d, NULL, 5, 1), order(d$Z)[1:5]),
+   "label_extremes picks the lowest growth")
+ok(identical(treeplet:::.label_idx(d, c(1985, 1990), 5, 1), which(d$year %in% c(1985, 1990))),
+   "label_which takes precedence over label_extremes")
+ok(length(treeplet:::.label_idx(d, NULL, 0, 4)) == length(seq(1, nrow(d), by = 4)),
+   "label_every thins the labels")
+
+## --- shipped datasets ------------------------------------------------------
+ok(nrow(triplet_obs) == 600 && nrow(triplet_orchidee) == 600, "the datasets load")
+ok(all(c("year", "site", "TRI", "d18O_R", "D13C_R") %in% names(triplet_obs)),
+   "triplet_obs has the documented columns")
+ok("GPP" %in% names(triplet_orchidee), "triplet_orchidee carries GPP")
+ok(identical(levels(triplet_obs$site), levels(triplet_orchidee$site)),
+   "the two datasets share their site codes")
+fon <- subset(triplet_obs, site == "FON" & year >= 1953)
+ok(nrow(fon) == 48 && !anyNA(fon$TRI), "FON 1953-2000 is complete")
+ok(fon$year[which.min(fon$TRI)] == 1976, "1976 is the lowest-growth year at FON")
+ok(!err(plot_triplet(fon$year, fon$d18O_R, fon$D13C_R, fon$TRI, verbose = FALSE)),
+   "the paper's figure draws from the shipped data")
 cat("\nall plot tests passed\n")

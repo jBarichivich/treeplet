@@ -20,6 +20,23 @@
   }
 }
 
+## Which rows get a year label.
+.label_idx <- function(dat, which_years, extremes, every) {
+  if (!is.null(which_years)) {
+    missing_yrs <- setdiff(which_years, dat$year)
+    if (length(missing_yrs)) {
+      warning("no data for year(s) ", paste(missing_yrs, collapse = ", "),
+              call. = FALSE)
+    }
+    return(which(dat$year %in% which_years))
+  }
+  if (is.numeric(extremes) && length(extremes) == 1L && !is.na(extremes) &&
+      extremes > 0) {
+    return(order(dat$Z)[seq_len(min(as.integer(extremes), nrow(dat)))])
+  }
+  seq(1L, nrow(dat), by = max(1L, as.integer(every)))
+}
+
 ## Canonical quadrant label from the several spellings accepted.
 .resolve_quadrant <- function(q) {
   if (is.null(q)) return(NULL)
@@ -141,9 +158,16 @@
 #' @param bottom_arrow_every Draw an arrow, and a vertical connector, every
 #'   \code{n}-th step of the projection.
 #' @param bottom_arrow_len_in Arrow head length, in inches.
-#' @param label_years If \code{TRUE}, label the trajectory points with years.
-#' @param label_every,label_cex,label_pos,label_offset_ch Spacing, size,
-#'   position and offset of the year labels.
+#' @param label_years If \code{TRUE}, label the yearly points with their year,
+#'   in either mode.
+#' @param label_which Years to label. \code{NULL}, the default, labels every
+#'   \code{label_every}-th year.
+#' @param label_extremes If greater than zero, and \code{label_which} is
+#'   \code{NULL}, label this many years of lowest growth instead, which is how
+#'   the figures of the paper pick out the years worth naming. Lowest growth is
+#'   read off \code{z} after any preprocessing.
+#' @param label_every,label_cex,label_col,label_pos,label_offset_ch Spacing,
+#'   size, colour, position and offset of the year labels.
 #' @param bottom_mean_lines If \code{TRUE}, draw a cross at \code{(mx, my)} on
 #'   the bottom plane, dividing it into quadrants.
 #' @param mx,my Position of that cross. \code{NULL} uses the means of the
@@ -232,7 +256,8 @@ plot_triplet <- function(
   traj_point_pch = 16, traj_point_cex = 1,
   bottom_traj_col = "grey75", bottom_traj_lwd = 1,
   bottom_arrow_every = 1, bottom_arrow_len_in = 0.06,
-  label_years = FALSE, label_every = 1, label_cex = 0.5,
+  label_years = FALSE, label_which = NULL, label_extremes = 0,
+  label_every = 1, label_cex = 0.5, label_col = "black",
   label_pos = 3, label_offset_ch = 0.3,
   bottom_mean_lines = FALSE,
   mx = NULL, my = NULL,
@@ -412,6 +437,12 @@ plot_triplet <- function(
       graphics::segments(obs$x, obs$y, prd$x, prd$y, col = bi_col, lty = 1)
     }
     graphics::points(obs, pch = point_pch, cex = point_cex, col = bi_col)
+    if (isTRUE(label_years)) {
+      idx <- .label_idx(dat, label_which, label_extremes, label_every)
+      graphics::text(obs$x[idx], obs$y[idx], labels = dat$year[idx],
+                     cex = label_cex, pos = label_pos, offset = label_offset_ch,
+                     col = label_col)
+    }
 
   } else {
     ## ---- temporal trajectory ----------------------------------------------
@@ -459,10 +490,10 @@ plot_triplet <- function(
                      cex = traj_point_cex, col = bi_col)
 
     if (isTRUE(label_years)) {
-      idx <- seq(1L, nn, by = max(1L, as.integer(label_every)))
+      idx <- .label_idx(dat, label_which, label_extremes, label_every)
       graphics::text(tr_main$x[idx], tr_main$y[idx], labels = dat$year[idx],
                      cex = label_cex, pos = label_pos, offset = label_offset_ch,
-                     col = "black")
+                     col = label_col)
     }
   }
 
