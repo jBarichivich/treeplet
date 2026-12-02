@@ -108,6 +108,7 @@ zl  <- range(c(obs$TRI, orc$TRI))          # a common growth axis
 par(mfrow = c(1, 2))
 for (d in list(obs, orc))
   plot_triplet(d$year, d$d18O_R, d$D13C_R, d$TRI, zlim = zl,
+               surface_model = "joint",          # the surface the paper shows
                zlab = "Tree-ring index", point_col = "black",
                label_years = TRUE, label_extremes = 5, label_col = "firebrick")
 ```
@@ -134,6 +135,36 @@ surface is so much flatter than the observed one.
 For `"highpass"`, set `highpass_difference = TRUE` with isotope series. Ratio
 detrending, the convention for ring widths, is not meaningful for quantities
 that can be negative.
+
+## The fitted surface
+
+`surface_model` chooses what is fitted over the isotope plane:
+
+| value | formula | what it is for |
+|---|---|---|
+| `"interaction"` | `Z ~ s(X) + s(Y) + ti(X, Y)` | the default: a response to each isotope plus a separately tested joint term |
+| `"joint"` | `Z ~ t2(X, Y)` | one inseparable surface, as in the figures of the paper |
+
+The default answers the question the triplet is usually drawn to ask. With
+`ti()` in the model, `summary()` reports an edf and a p-value for the
+interaction itself, instead of leaving it to be judged by the shape of the
+surface:
+
+```r
+p <- plot_triplet(fon$year, fon$d18O_R, fon$D13C_R, fon$TRI)
+p                                   # prints the interaction test
+summary(p$model)                    # and the whole fit
+mgcv::k.check(p$model)              # is gam_k large enough?
+```
+
+The two forms do not give the same surface, so a figure drawn under one is not
+reproduced by the other; pass `surface_model = "joint"` to match the paper.
+
+Three settings are worth a thought on annual series, and `?plot_triplet` covers
+them: `gam_gamma` to stiffen the fit against autocorrelation, for which
+`n / n_eff` is a defensible value and 1 only a safe default; `gam_select` to
+let the interaction shrink to zero; and why AIC is not a safe way to choose
+between the additive and interaction fits on autocorrelated series.
 
 ## The spline
 

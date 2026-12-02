@@ -138,13 +138,29 @@
 #'   \code{color_by_bivariate = TRUE}, except for years whose climate is
 #'   missing.
 #' @param grid_len Resolution of the prediction grid for the surface.
-#' @param gam_k Basis dimension of the tensor-product smooth. The surface has
+#' @param surface_model Form of the fitted surface.
+#'   \code{"interaction"}, the default, fits
+#'   \code{Z ~ s(X) + s(Y) + ti(X, Y)}: a response to each isotope separately
+#'   plus a separately tested interaction between them, so
+#'   \code{summary()} reports an edf and a p-value for the joint term.
+#'   \code{"joint"} fits \code{Z ~ t2(X, Y)}, one inseparable surface, as in
+#'   the figures of the paper. The two give different surfaces; see Details.
+#' @param gam_k Basis dimension of each smooth. Either surface carries
 #'   \code{gam_k^2} coefficients, so more years than that are needed; lower it
-#'   for short series.
+#'   for short series, and check it afterwards with
+#'   \code{\link[mgcv]{k.check}} on the returned \code{model}.
 #' @param gam_family Family passed to \code{\link[mgcv]{gam}}, for instance
 #'   \code{mgcv::scat()} for heavy-tailed residuals.
-#' @param gam_formula Optional formula overriding the default
-#'   \code{Z ~ t2(X, Y, k = gam_k)}, for example \code{Z ~ te(X, Y, k = 4)}.
+#' @param gam_formula Optional formula overriding \code{surface_model}
+#'   entirely, for example \code{Z ~ te(X, Y, k = 4)}.
+#' @param gam_method Smoothness selection method passed to
+#'   \code{\link[mgcv]{gam}}.
+#' @param gam_gamma Multiplier inflating the effective degrees of freedom in
+#'   smoothness selection. Raising it gives a stiffer surface; see Details.
+#' @param gam_select If \code{TRUE}, add a penalty on the null space of each
+#'   smooth, letting a term shrink to zero. With \code{surface_model =
+#'   "interaction"} this lets the interaction vanish outright, which is the
+#'   right null for the question the triplet asks.
 #' @param surface_col,surface_border,surface_shade Fill, border and shading of
 #'   the fitted surface.
 #' @param residual_segments If \code{TRUE}, drop a vertical segment from each
@@ -190,11 +206,46 @@
 #'   dropped.
 #' @param ... Further arguments passed to \code{\link[graphics]{persp}}.
 #'
+#' @details
+#' The surface is a generalised additive model, and three of its settings are
+#' worth a thought on annual tree-ring series.
+#'
+#' \strong{Which surface.} \code{"joint"} fits one inseparable surface, which
+#' is what the figures of Barichivich et al. (2021) show. \code{"interaction"}
+#' separates the response into each isotope on its own plus a joint term, so
+#' the question the triplet is usually drawn to ask, whether growth is coupled
+#' to the two isotopes jointly or only additively, is answered by the edf and
+#' p-value \code{summary()} reports for \code{ti(X, Y)} rather than read off
+#' the shape of the surface. The two forms do not give the same surface, so a
+#' figure drawn under one will not be reproduced by the other.
+#'
+#' \strong{How stiff.} Annual chronologies are autocorrelated, so the
+#' effective sample size falls well below the number of years and smoothness
+#' selection at \code{gam_gamma = 1} will fit a surface wilder than the data
+#' support. A defensible stiffness is \code{gam_gamma = n / n_eff}, with
+#' \code{n_eff = n * (1 - r) / (1 + r)} for a residual lag-one
+#' autocorrelation \code{r}: at \code{n = 56} and \code{r = 0.64} that is
+#' \code{n_eff = 12} and \code{gam_gamma = 4.5}. The default stays at 1 so
+#' that nothing changes silently, not because 1 is the right value.
+#'
+#' \strong{How not to choose.} Do not compare an additive and an interaction
+#' fit by AIC on these series. Against simulated AR(1) nulls, AIC picks a
+#' surface where none exists a large fraction of the time, the more so the
+#' more autocorrelated the series. Use the \code{ti()} test, or
+#' \code{gam_select = TRUE}, and judge the result against the autocorrelation
+#' of the residuals.
+#'
 #' @return Invisibly, an object of class \code{"triplet"}: a list with the
 #'   plotted \code{data}, the point \code{colors}, the fitted \code{model}
 #'   (surface mode only), the prediction \code{grid}, and \code{pmat}, the
-#'   viewing transformation, which can be passed to
-#'   \code{\link[grDevices]{trans3d}} to add to the plot.
+#'   viewing transformation.
+#'
+#'   The last two are the ones worth knowing about. \code{pmat} passed to
+#'   \code{\link[grDevices]{trans3d}} projects any point into the finished
+#'   plot, which is how slope labels, year tags and leader lines are placed on
+#'   a panel after it is drawn. \code{model} is the fitted \code{gam}, so
+#'   \code{summary()}, \code{\link[mgcv]{k.check}} and
+#'   \code{\link[stats]{residuals}} need no refit.
 #'
 #' @references
 #' Barichivich, J., Peylin, P., Launois, T., Daux, V., Risi, C., Jeong, J. and
@@ -246,9 +297,13 @@ plot_triplet <- function(
   zlim = NULL,
   point_pch = 16, point_cex = 1, point_col = "gray10",
   grid_len = 20,
+  surface_model = c("interaction", "joint"),
   gam_k = 3,
   gam_family = stats::gaussian(),
   gam_formula = NULL,
+  gam_method = "REML",
+  gam_gamma = 1,
+  gam_select = FALSE,
   surface_col = "white", surface_border = NULL, surface_shade = 0.1,
   residual_segments = TRUE,
   traj_col = NULL,
@@ -272,6 +327,7 @@ plot_triplet <- function(
   ...
 ) {
   TRIPLET_MODE <- match.arg(TRIPLET_MODE)
+  surface_model <- match.arg(surface_model)
   if (is.null(xlab)) xlab <- .iso_label("O")
   if (is.null(ylab)) ylab <- .iso_label("C")
   tick_type <- match.arg(tick_type)
@@ -397,27 +453,34 @@ plot_triplet <- function(
 
   if (TRIPLET_MODE == "surface") {
     ## ---- fitted response surface ------------------------------------------
-    form <- if (is.null(gam_formula)) {
-      stats::as.formula(paste0("Z ~ t2(X, Y, k = ", gam_k, ")"))
-    } else {
+    form <- if (!is.null(gam_formula)) {
       stats::as.formula(gam_formula)
+    } else if (surface_model == "interaction") {
+      stats::as.formula(sprintf(
+        "Z ~ s(X, k = %d) + s(Y, k = %d) + ti(X, Y, k = %d)",
+        gam_k, gam_k, gam_k))
+    } else {
+      stats::as.formula(paste0("Z ~ t2(X, Y, k = ", gam_k, ")"))
     }
     for (v in c("X", "Y", "Z")) {
       if (stats::sd(dat[[v]]) == 0) {
         stop("'", tolower(v), "' has no variance, so no surface can be fitted")
       }
     }
+    ## both surface models carry k^2 coefficients:
+    ## 1 + 2(k-1) + (k-1)^2 for the interaction form, k^2 for the joint one
     if (nrow(dat) <= gam_k^2) {
-      stop("the surface needs more years than the ", gam_k^2,
-           " coefficients of t2(X, Y, k = ", gam_k, "): ",
+      stop("the surface needs more years than its ", gam_k^2,
+           " coefficients at gam_k = ", gam_k, ": ",
            "lower 'gam_k', or use TRIPLET_MODE = \"trajectory\"")
     }
     mod <- tryCatch(
-      mgcv::gam(form, data = dat, method = "REML", family = gam_family),
+      mgcv::gam(form, data = dat, method = gam_method, family = gam_family,
+                gamma = gam_gamma, select = gam_select),
       error = function(e) {
         stop("the surface could not be fitted (", conditionMessage(e),
-             "); try a lower 'gam_k' or TRIPLET_MODE = \"trajectory\"",
-             call. = FALSE)
+             "); try a lower 'gam_k', a 'gam_gamma' nearer 1, or ",
+             "TRIPLET_MODE = \"trajectory\"", call. = FALSE)
       })
     ## Predict on the response scale. With a non-identity link the default,
     ## link-scale prediction would put the surface on a different scale from
@@ -536,9 +599,16 @@ print.triplet <- function(x, ...) {
   cat("  mode  : ", if (is.null(x$model)) "trajectory" else "surface", "\n",
       sep = "")
   if (!is.null(x$model)) {
+    sm <- summary(x$model)
     cat("  surface: deviance explained ",
-        format(round(100 * summary(x$model)$dev.expl, 1), nsmall = 1), "%\n",
-        sep = "")
+        format(round(100 * sm$dev.expl, 1), nsmall = 1), "%\n", sep = "")
+    ti <- grep("^ti\\(", rownames(sm$s.table))
+    if (length(ti) == 1L) {
+      cat("  interaction ", rownames(sm$s.table)[ti], ": edf ",
+          format(round(sm$s.table[ti, "edf"], 2), nsmall = 2),
+          ", p = ", format.pval(sm$s.table[ti, "p-value"], digits = 2),
+          "\n", sep = "")
+    }
   }
   invisible(x)
 }

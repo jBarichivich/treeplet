@@ -142,4 +142,36 @@ ok(isTRUE(all.equal(range(plot_triplet(yr, x, y, z, verbose = FALSE)$grid$z),
                     range(plot_triplet(yr, x, y, z, gam_family = gaussian(),
                                        verbose = FALSE)$grid$z))),
    "the identity link is unaffected by the fix")
+
+## --- surface model and fit control -----------------------------------------
+si <- plot_triplet(yr, x, y, z, verbose = FALSE)
+sj <- plot_triplet(yr, x, y, z, surface_model = "joint", verbose = FALSE)
+ok(any(grepl("^ti\\(", rownames(summary(si$model)$s.table))),
+   "the default surface carries a separately tested interaction")
+ok(any(grepl("^t2\\(", rownames(summary(sj$model)$s.table))),
+   "surface_model = 'joint' fits one inseparable surface")
+ok(!isTRUE(all.equal(range(si$grid$z), range(sj$grid$z))),
+   "the two surface models differ")
+ok(any(grepl("^te\\(", rownames(summary(
+     plot_triplet(yr, x, y, z, gam_formula = Z ~ te(X, Y, k = 4),
+                  verbose = FALSE)$model)$s.table))),
+   "gam_formula overrides surface_model")
+
+edf <- function(...) sum(summary(plot_triplet(yr, x, y, z, verbose = FALSE,
+                                              ...)$model)$edf)
+ok(edf(gam_gamma = 5) < edf(gam_gamma = 1),
+   "a larger gam_gamma gives a stiffer surface")
+ok(summary(plot_triplet(yr, x, y, z, gam_select = TRUE,
+                        verbose = FALSE)$model)$s.table["ti(X,Y)", "edf"] <
+   summary(si$model)$s.table["ti(X,Y)", "edf"],
+   "gam_select shrinks the interaction")
+ok(plot_triplet(yr, x, y, z, gam_method = "GCV.Cp", verbose = FALSE)$model$method
+   == "GCV", "gam_method reaches mgcv::gam")
+ok(err(plot_triplet(yr[1:8], x[1:8], y[1:8], z[1:8], surface_model = "joint")) &&
+   err(plot_triplet(yr[1:8], x[1:8], y[1:8], z[1:8])),
+   "both surface models need more years than their k^2 coefficients")
+ok(!err(capture.output(print(si))) && !err(capture.output(print(sj))),
+   "print() works for both surface models")
+ok(any(grepl("interaction", capture.output(print(si)))),
+   "print() reports the interaction test")
 cat("\nall plot tests passed\n")

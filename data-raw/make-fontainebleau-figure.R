@@ -20,6 +20,7 @@ op <- par(mfrow = c(1, 2), mar = c(1.5, 1.5, 2.5, 1.5))
 for (p in list(list(d = obs, lab = "(a) observed"),
                list(d = orc, lab = "(b) ORCHIDEE"))) {
   plot_triplet(p$d$year, p$d$d18O_R, p$d$D13C_R, p$d$TRI,
+               surface_model = "joint",     # the surface the paper shows
                xlab = XL, ylab = YL, zlab = "Tree-ring index",
                point_col = "black", point_cex = 0.9, zlim = zl,
                label_years = TRUE, label_extremes = 5,

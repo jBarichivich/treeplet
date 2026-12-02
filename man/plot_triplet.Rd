@@ -32,9 +32,13 @@ plot_triplet(
   point_cex = 1,
   point_col = "gray10",
   grid_len = 20,
+  surface_model = c("interaction", "joint"),
   gam_k = 3,
   gam_family = stats::gaussian(),
   gam_formula = NULL,
+  gam_method = "REML",
+  gam_gamma = 1,
+  gam_select = FALSE,
   surface_col = "white",
   surface_border = NULL,
   surface_shade = 0.1,
@@ -100,9 +104,13 @@ f_triplet_surface_trajectory(
   point_cex = 1,
   point_col = "gray10",
   grid_len = 20,
+  surface_model = c("interaction", "joint"),
   gam_k = 3,
   gam_family = stats::gaussian(),
   gam_formula = NULL,
+  gam_method = "REML",
+  gam_gamma = 1,
+  gam_select = FALSE,
   surface_col = "white",
   surface_border = NULL,
   surface_shade = 0.1,
@@ -207,15 +215,35 @@ missing.}
 
 \item{grid_len}{Resolution of the prediction grid for the surface.}
 
-\item{gam_k}{Basis dimension of the tensor-product smooth. The surface has
+\item{surface_model}{Form of the fitted surface.
+\code{"interaction"}, the default, fits
+\code{Z ~ s(X) + s(Y) + ti(X, Y)}: a response to each isotope separately
+plus a separately tested interaction between them, so
+\code{summary()} reports an edf and a p-value for the joint term.
+\code{"joint"} fits \code{Z ~ t2(X, Y)}, one inseparable surface, as in
+the figures of the paper. The two give different surfaces; see Details.}
+
+\item{gam_k}{Basis dimension of each smooth. Either surface carries
 \code{gam_k^2} coefficients, so more years than that are needed; lower it
-for short series.}
+for short series, and check it afterwards with
+\code{\link[mgcv]{k.check}} on the returned \code{model}.}
 
 \item{gam_family}{Family passed to \code{\link[mgcv]{gam}}, for instance
 \code{mgcv::scat()} for heavy-tailed residuals.}
 
-\item{gam_formula}{Optional formula overriding the default
-\code{Z ~ t2(X, Y, k = gam_k)}, for example \code{Z ~ te(X, Y, k = 4)}.}
+\item{gam_formula}{Optional formula overriding \code{surface_model}
+entirely, for example \code{Z ~ te(X, Y, k = 4)}.}
+
+\item{gam_method}{Smoothness selection method passed to
+\code{\link[mgcv]{gam}}.}
+
+\item{gam_gamma}{Multiplier inflating the effective degrees of freedom in
+smoothness selection. Raising it gives a stiffer surface; see Details.}
+
+\item{gam_select}{If \code{TRUE}, add a penalty on the null space of each
+smooth, letting a term shrink to zero. With \code{surface_model =
+"interaction"} this lets the interaction vanish outright, which is the
+right null for the question the triplet asks.}
 
 \item{surface_col, surface_border, surface_shade}{Fill, border and shading of
 the fitted surface.}
@@ -287,8 +315,14 @@ dropped.}
 Invisibly, an object of class \code{"triplet"}: a list with the
   plotted \code{data}, the point \code{colors}, the fitted \code{model}
   (surface mode only), the prediction \code{grid}, and \code{pmat}, the
-  viewing transformation, which can be passed to
-  \code{\link[grDevices]{trans3d}} to add to the plot.
+  viewing transformation.
+
+  The last two are the ones worth knowing about. \code{pmat} passed to
+  \code{\link[grDevices]{trans3d}} projects any point into the finished
+  plot, which is how slope labels, year tags and leader lines are placed on
+  a panel after it is drawn. \code{model} is the fitted \code{gam}, so
+  \code{summary()}, \code{\link[mgcv]{k.check}} and
+  \code{\link[stats]{residuals}} need no refit.
 }
 \description{
 Draws the tree-ring triplet of Barichivich et al. (2021): annual radial
@@ -303,6 +337,35 @@ dimensions to the three of the triplet.
 
 \code{f_triplet_surface_trajectory} is a synonym kept for compatibility with
 scripts written against the original function.
+}
+\details{
+The surface is a generalised additive model, and three of its settings are
+worth a thought on annual tree-ring series.
+
+\strong{Which surface.} \code{"joint"} fits one inseparable surface, which
+is what the figures of Barichivich et al. (2021) show. \code{"interaction"}
+separates the response into each isotope on its own plus a joint term, so
+the question the triplet is usually drawn to ask, whether growth is coupled
+to the two isotopes jointly or only additively, is answered by the edf and
+p-value \code{summary()} reports for \code{ti(X, Y)} rather than read off
+the shape of the surface. The two forms do not give the same surface, so a
+figure drawn under one will not be reproduced by the other.
+
+\strong{How stiff.} Annual chronologies are autocorrelated, so the
+effective sample size falls well below the number of years and smoothness
+selection at \code{gam_gamma = 1} will fit a surface wilder than the data
+support. A defensible stiffness is \code{gam_gamma = n / n_eff}, with
+\code{n_eff = n * (1 - r) / (1 + r)} for a residual lag-one
+autocorrelation \code{r}: at \code{n = 56} and \code{r = 0.64} that is
+\code{n_eff = 12} and \code{gam_gamma = 4.5}. The default stays at 1 so
+that nothing changes silently, not because 1 is the right value.
+
+\strong{How not to choose.} Do not compare an additive and an interaction
+fit by AIC on these series. Against simulated AR(1) nulls, AIC picks a
+surface where none exists a large fraction of the time, the more so the
+more autocorrelated the series. Use the \code{ti()} test, or
+\code{gam_select = TRUE}, and judge the result against the autocorrelation
+of the residuals.
 }
 \examples{
 set.seed(20)
