@@ -419,8 +419,12 @@ plot_triplet <- function(
              "); try a lower 'gam_k' or TRIPLET_MODE = \"trajectory\"",
              call. = FALSE)
       })
+    ## Predict on the response scale. With a non-identity link the default,
+    ## link-scale prediction would put the surface on a different scale from
+    ## the points and the axis it is drawn against.
     zz <- outer(xg, yg, function(Xv, Yv) {
-      as.numeric(mgcv::predict.gam(mod, newdata = data.frame(X = Xv, Y = Yv)))
+      as.numeric(mgcv::predict.gam(mod, newdata = data.frame(X = Xv, Y = Yv),
+                                   type = "response"))
     })
     if (is.null(zlim)) zlim <- .pad(range(c(dat$Z, zz), finite = TRUE))
 
@@ -441,7 +445,8 @@ plot_triplet <- function(
 
     obs <- grDevices::trans3d(dat$X, dat$Y, dat$Z, p)
     if (isTRUE(residual_segments)) {
-      zhat <- as.numeric(mgcv::predict.gam(mod, newdata = dat))
+      zhat <- as.numeric(mgcv::predict.gam(mod, newdata = dat,
+                                           type = "response"))
       prd <- grDevices::trans3d(dat$X, dat$Y, zhat, p)
       graphics::segments(obs$x, obs$y, prd$x, prd$y, col = bi_col, lty = 1)
     }

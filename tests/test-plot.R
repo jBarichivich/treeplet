@@ -126,4 +126,20 @@ ok(!err(plot_triplet(fon$year, fon$d18O_R, fon$D13C_R, fon$TRI,
                      TRIPLET_MODE = "trajectory", bottom_mean_lines = TRUE,
                      bottom_shade_quadrant = "SE", verbose = FALSE)),
    "the FON trajectory draws from the shipped data")
+
+## --- the surface must be on the scale of the data, not of the link ---------
+lf <- plot_triplet(yr, x, y, z, gam_family = Gamma(link = "log"), verbose = FALSE)
+gz <- as.numeric(mgcv::predict.gam(
+  lf$model, newdata = expand.grid(X = lf$grid$x, Y = lf$grid$y),
+  type = "response"))
+ok(isTRUE(all.equal(as.numeric(lf$grid$z), gz)),
+   "a log-link surface is predicted on the response scale")
+lfit <- as.numeric(mgcv::predict.gam(lf$model, newdata = lf$data, type = "response"))
+ok(min(lfit) > 0.5 * min(z) && max(lfit) < 2 * max(z),
+   "a log-link surface meets the data on their own scale")
+ok(all(lf$grid$z > 0), "a log-link surface stays positive")
+ok(isTRUE(all.equal(range(plot_triplet(yr, x, y, z, verbose = FALSE)$grid$z),
+                    range(plot_triplet(yr, x, y, z, gam_family = gaussian(),
+                                       verbose = FALSE)$grid$z))),
+   "the identity link is unaffected by the fix")
 cat("\nall plot tests passed\n")
